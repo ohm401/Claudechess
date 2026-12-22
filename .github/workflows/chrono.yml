@@ -169,9 +169,31 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Chrono-Echecs,C=CM"
 
+      - name: Diagnostic Android
+        continue-on-error: true
+        working-directory: ${{ steps.project.outputs.dir }}
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}}"
+          echo "== SDK : $SDK"; ls "$SDK" || true
+          echo "== build-tools"; ls "$SDK/build-tools" || true
+          echo "== platform-tools"; ls "$SDK/platform-tools" | head || true
+          echo "== platforms"; ls "$SDK/platforms" || true
+          echo "== modèles d'export"; ls "$HOME/.local/share/godot/export_templates/4.3.stable" | head -30 || true
+          echo "== réglages Godot"; cat "$HOME/.config/godot/editor_settings-4.3.tres" || true
+          echo "== préréglage Android"; sed -n '1,40p' export_presets.cfg
+          echo "== keystore"; ls -l build/
+
       - name: Exporter Android APK (debug)
         working-directory: ${{ steps.project.outputs.dir }}
-        run: godot --headless --path . --export-debug "Android" build/Chrono-Echecs.apk
+        shell: bash
+        run: |
+          godot --headless --verbose --path . --export-debug "Android" build/Chrono-Echecs.apk 2>&1 | tee build/android-export.log
+          if [ ! -s build/Chrono-Echecs.apk ]; then
+            echo "::error::APK non généré. Fin du journal (caractères cachés visibles) :"
+            tail -n 80 build/android-export.log | cat -A
+            exit 1
+          fi
 
       - name: Exporter Windows 64 bits
         continue-on-error: true
@@ -193,4 +215,5 @@ jobs:
             ${{ steps.project.outputs.dir }}/build/*.exe
             ${{ steps.project.outputs.dir }}/build/*.x86_64
             ${{ steps.project.outputs.dir }}/build/*.pck
-          if-no-files-found: error
+            ${{ steps.project.outputs.dir }}/build/*.log
+          if-no-files-found: warn
