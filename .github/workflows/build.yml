@@ -15,40 +15,46 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: Décompresser si zip présent
+      - name: Préparer le projet
         run: |
+          echo "=== Contenu du dépôt ==="
           ls -la
           ZIP=$(find . -maxdepth 2 -iname "*.zip" | head -n 1 || true)
           if [ -n "$ZIP" ]; then
             echo "Zip trouvé : $ZIP"
             unzip -o -q "$ZIP"
           fi
-          # si le projet est déjà à la racine
           if [ -d OhmChess ]; then
             echo "Projet dans OhmChess/"
+            cd OhmChess && ls -la
           elif [ -f settings.gradle.kts ]; then
             echo "Projet à la racine"
           else
-            echo "Structure inconnue"
+            echo "Structure :"
             find . -maxdepth 3 -type d
           fi
 
-      - name: Licences SDK
+      - name: Accepter licences Android SDK
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
+          # Les runners GitHub ont déjà le SDK Android
+          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          mkdir -p "$ANDROID_HOME/licenses"
+          echo -e "24333f8a63b6825ea9c5514f6c6846bb6bb8dd84180b4260e6c7efec1a6b5c33\n" > "$ANDROID_HOME/licenses/android-sdk-license"
+          echo -e "84831b9409646a918e30573bab4c9c91346d8abd\n" > "$ANDROID_HOME/licenses/android-sdk-preview-license"
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" >/dev/null 2>&1 || true
 
       - name: Compiler
         run: |
           if [ -d OhmChess ]; then
             cd OhmChess
           fi
+          echo "=== Compilation depuis $(pwd) ==="
           ls -la
           gradle assembleDebug --no-daemon --stacktrace
 
