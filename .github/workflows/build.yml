@@ -1,0 +1,62 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Décompresser si zip présent
+        run: |
+          ls -la
+          ZIP=$(find . -maxdepth 2 -iname "*.zip" | head -n 1 || true)
+          if [ -n "$ZIP" ]; then
+            echo "Zip trouvé : $ZIP"
+            unzip -o -q "$ZIP"
+          fi
+          # si le projet est déjà à la racine
+          if [ -d OhmChess ]; then
+            echo "Projet dans OhmChess/"
+          elif [ -f settings.gradle.kts ]; then
+            echo "Projet à la racine"
+          else
+            echo "Structure inconnue"
+            find . -maxdepth 3 -type d
+          fi
+
+      - name: Licences SDK
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
+
+      - name: Compiler
+        run: |
+          if [ -d OhmChess ]; then
+            cd OhmChess
+          fi
+          ls -la
+          gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Publier l'APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ohm-chess-apk
+          path: |
+            OhmChess/app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/debug/*.apk
